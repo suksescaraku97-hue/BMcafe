@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bintang Muda Café</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#6f4e37">
+  <style>
+    :root{--bg:#fff8f4;--accent:#6f4e37;--accent-2:#a67856;--card:#fff;--muted:#5b4639}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#fff);color:var(--muted)}
+    header{background:var(--accent);color:#fff;padding:18px 16px;text-align:center}
+    .brand{display:flex;gap:12px;align-items:center;justify-content:center}
+    .logo{width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:#fff1e9;border-radius:10px;padding:6px}
+    main{padding:16px;max-width:720px;margin:0 auto}
+    h1{margin:0;font-size:20px}
+    .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+    .card{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,0.06)}
+    .item-title{font-weight:600;color:var(--accent)}
+    .price{font-weight:700;color:var(--accent-2);margin-top:6px}
+    form{margin-top:18px}
+    label{display:block;margin-top:10px;font-size:13px}
+    input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6d7cf;margin-top:6px}
+    button{margin-top:12px;background:var(--accent);color:#fff;padding:10px 12px;border:0;border-radius:10px;font-weight:700;width:100%}
+    footer{padding:12px;text-align:center;font-size:13px;color:#8a7364}
+    @media(min-width:700px){.menu{grid-template-columns:repeat(3,1fr)}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6 8c0-2.761 2.239-5 5-5s5 2.239 5 5v6a4 4 0 11-10 0V8z" fill="#6f4e37"/>
+          <rect x="2" y="16" width="20" height="2" rx="1" fill="#a67856"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Bintang Muda Café</h1>
+        <div style="font-size:13px;opacity:0.9">Menu & Pemesanan</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Daftar Menu</h2>
+      <div class="menu" id="menuList"></div>
+    </section>
+
+    <section>
+      <h2>Form Pemesanan</h2>
+      <form id="orderForm">
+        <label for="name">Nama</label>
+        <input id="name" name="name" required placeholder="Nama kamu">
+
+        <label for="menu">Pilih Menu</label>
+        <select id="menu" name="menu" required></select>
+
+        <label for="qty">Jumlah</label>
+        <input id="qty" name="qty" type="number" min="1" value="1" required>
+
+        <label for="note">Catatan (opsional)</label>
+        <textarea id="note" name="note" rows="2" placeholder="Misal: tanpa gula"></textarea>
+
+        <div style="margin-top:8px;font-size:14px">Total: <span id="totalLabel">Rp0</span></div>
+
+        <button type="submit">Kirim Pesanan</button>
+      </form>
+
+      <div id="status" style="margin-top:12px"></div>
+    </section>
+  </main>
+
+  <footer>
+    &copy; Bintang Muda Café — Scan QR untuk buka aplikasi
+  </footer>
+
+<script>
+const MENU = [
+  {id:'kopi', name:'Kopi', price:15000, desc:'Kopi hitam pilihan'},
+  {id:'teh', name:'Teh', price:10000, desc:'Teh hangat atau es'},
+  {id:'rotibakar', name:'Roti Bakar', price:20000, desc:'Roti bakar selai / mentega'}
+];
+function formatRp(v){ return 'Rp' + v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') }
+
+// render menu cards
+const menuList = document.getElementById('menuList');
+MENU.forEach(m => {
+  const el = document.createElement('div'); el.className='card';
+  el.innerHTML = `<div class="item-title">${m.name}</div><div style="font-size:13px;margin-top:6px">${m.desc}</div><div class="price">${formatRp(m.price)}</div>`;
+  menuList.appendChild(el);
+});
+
+// populate select
+const menuSelect = document.getElementById('menu');
+MENU.forEach(m=>{
+  const o=document.createElement('option');
+  o.value=m.id;
+  o.textContent=`${m.name} — ${formatRp(m.price)}`;
+  menuSelect.appendChild(o);
+});
+
+const qty = document.getElementById('qty');
+const totalLabel = document.getElementById('totalLabel');
+function updateTotal(){
+  const m = MENU.find(x=>x.id===menuSelect.value);
+  const t = (m ? m.price : 0) * Number(qty.value||1);
+  totalLabel.textContent = formatRp(t);
+}
+menuSelect.addEventListener('change', updateTotal);
+qty.addEventListener('input', updateTotal);
+updateTotal();
+
+// --- KIRIM KE GOOGLE SHEET ---
+const SCRIPT_WEB_APP_URL = 'REPLACE_WITH_YOUR_APPS_SCRIPT_WEB_APP_URL';
+
+const orderForm = document.getElementById('orderForm');
+const statusEl = document.getElementById('status');
+orderForm.addEventListener('submit', async (ev)=>{
+  ev.preventDefault();
+  const data = {
+    name: document.getElementById('name').value.trim(),
+    menu: MENU.find(x=>x.id===menuSelect.value).name,
+    qty: Number(qty.value),
+    price: MENU.find(x=>x.id===menuSelect.value).price,
+    note: document.getElementById('note').value.trim()
+  };
+  const total = data.qty * data.price;
+
+  statusEl.textContent = 'Mengirim pesanan...';
+
+  try{
+    const res = await fetch(SCRIPT_WEB_APP_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name: data.name, menu: data.menu, qty: data.qty, price: total, note: data.note
+      })
+    });
+    const j = await res.json();
+    if(j && j.result=='success'){
+      statusEl.textContent = 'Pesanan terkirim! Terima kasih.';
+      orderForm.reset(); updateTotal();
+    } else {
+      statusEl.textContent = 'Gagal mengirim: ' + (j && j.message ? j.message : 'unknown');
+    }
+  } catch(err){
+    console.error(err);
+    statusEl.textContent = 'Gagal mengirim pesanan. Cek koneksi atau URL Apps Script.';
+  }
+});
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
+
+{
+  "short_name": "BM Café",
+  "name": "Bintang Muda Café",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#fff8f4",
+  "theme_color": "#6f4e37",
+  "icons": [
+    { "src": "icon.svg", "sizes": "192x192", "type": "image/svg+xml" },
+    { "src": "icon.svg", "sizes": "512x512", "type": "image/svg+xml" }
+  ]
+}
+
+const CACHE_NAME = 'bmc-cache-v1';
+const ASSETS = ['.','index.html','manifest.json','icon.svg'];
+self.addEventListener('install', e=>{
+  e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(ASSETS)));
+});
+self.addEventListener('fetch', e=>{
+  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));
+});
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#fff8f4"/>
+  <path d="M20 36c0 6 8 8 12 8s12-2 12-8" fill="none" stroke="#6f4e37" stroke-width="3" stroke-linecap="round"/>
+  <path d="M28 20a4 4 0 1 1 8 0v6" fill="none" stroke="#6f4e37" stroke-width="3" stroke-linecap="round"/>
+  <rect x="18" y="36" width="28" height="6" rx="3" fill="#a67856"/>
+</svg>
